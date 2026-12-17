@@ -153,6 +153,7 @@ export type Campanha = {
   produtosPromocionais: ProdutoPromocional[];
   pecas: { Feed: boolean; Stories: boolean; Banner: boolean };
   artes?: Partial<Record<"Feed" | "Stories" | "Banner", string>>;
+  materiaisExtras?: Partial<Record<"Reels" | "Carrossel" | "TV" | "Encarte" | "Vídeo" | "Outro", { nome: string; arquivo: string; tipo: string; aprovado: boolean }>>;
   logoCampanha?: string;
   videos?: VideoCampanha[];
   fonteProdutosUrl?: string;
