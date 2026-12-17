@@ -12,6 +12,8 @@ export const Route = createFileRoute("/campanhas")({
 
 type AbaCampanha = "Atividades" | "Resumo" | "Filiais e verba" | "Artes" | "Produtos" | "Produtos para vídeo de Growth" | "Apoiadores";
 type FormatoPeca = "Feed" | "Stories" | "Banner";
+type FormatoExtra = "Reels" | "Carrossel" | "TV" | "Encarte" | "Vídeo" | "Outro";
+const FORMATOS_EXTRAS: FormatoExtra[] = ["Reels","Carrossel","TV","Encarte","Vídeo","Outro"];
 
 const ABAS_CAMPANHA: AbaCampanha[] = ["Resumo", "Atividades", "Filiais e verba", "Artes", "Produtos", "Produtos para vídeo de Growth", "Apoiadores"];
 
@@ -78,6 +80,7 @@ function Page() {
   const [open, setOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [abaCampanha, setAbaCampanha] = useState<AbaCampanha>("Resumo");
+  const [formatoAtivo,setFormatoAtivo] = useState<FormatoPeca | FormatoExtra>("Feed");
   const [observacaoRecusa, setObservacaoRecusa] = useState("");
   const [tarefa, setTarefa] = useState({ titulo: "", descricao: "", funcionarioId: "", data: "", horario: "", prioridade: "Média" as "Alta" | "Média" | "Baixa" });
   const [editandoTarefa, setEditandoTarefa] = useState<{ funcionarioId: string; atividadeId: string } | null>(null);
@@ -628,14 +631,46 @@ function Page() {
                 </div>
               </Panel>
 
-              <Panel title="Artes da campanha">
+              <div className="rounded-2xl border border-primary/20 bg-primary/[.035] p-4">
+                <div className="text-sm font-black">Etapa 2 · Materiais da campanha</div>
+                <p className="mt-1 text-xs text-muted-foreground">Depois de cadastrar o nome, objetivo, período e orçamento, envie os arquivos de cada formato nas abas abaixo.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[...FORMATOS.map(x=>x.k),...FORMATOS_EXTRAS].map(formato=><button key={formato} type="button" onClick={()=>setFormatoAtivo(formato)} className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${formatoAtivo===formato?"border-primary bg-primary text-primary-foreground":"border-border bg-card hover:border-primary/40"}`}>{formato}</button>)}
+                </div>
+              </div>
+              {FORMATOS_EXTRAS.includes(formatoAtivo as FormatoExtra) && (()=>{
+                const formato=formatoAtivo as FormatoExtra;
+                const material=sel.materiaisExtras?.[formato];
+                const salvar=(novo: typeof material)=>upd({...sel,materiaisExtras:{...(sel.materiaisExtras||{}),[formato]:novo}});
+                return <Panel title={`Material · ${formato}`}>
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground">Envie imagem, vídeo curto ou PDF (até 8 MB por arquivo). Para vídeos maiores, use a aba de vídeos da campanha ou adicione o link no planejamento.</p>
+                    {material?.arquivo && <div className="max-w-md overflow-hidden rounded-xl border border-border bg-card p-2">
+                      {material.tipo.startsWith("image/")?<img alt={material.nome} src={material.arquivo} className="max-h-80 w-full object-contain"/>:material.tipo.startsWith("video/")?<video controls src={material.arquivo} className="max-h-80 w-full"/>:<a href={material.arquivo} download={material.nome} className="text-sm font-bold text-primary">Visualizar / baixar {material.nome}</a>}
+                    </div>}
+                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 px-4 py-3 text-sm font-bold"><Upload className="h-4 w-4"/>{material?"Substituir arquivo":"Enviar arquivo"}
+                      <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp,application/pdf,video/mp4,video/webm" onChange={event=>{
+                        const file=event.target.files?.[0];if(!file)return;
+                        if(file.size>8*1024*1024){toast.error("O arquivo precisa ter no máximo 8 MB. Para vídeos maiores, utilize um link.");return;}
+                        const reader=new FileReader();reader.onload=()=>{salvar({nome:file.name,arquivo:String(reader.result||""),tipo:file.type,aprovado:false});toast.success(`Arquivo de ${formato} enviado para conferência.`);};reader.readAsDataURL(file);event.target.value="";
+                      }}/>
+                    </label>
+                    {material && <div className="flex flex-wrap gap-2">
+                      {podeAprovar?<Btn variant={material.aprovado?"primary":"outline"} onClick={()=>salvar({...material,aprovado:!material.aprovado})}>{material.aprovado?"Aprovado":"Aprovar material"}</Btn>:<Badge tone={material.aprovado?"success":"warn"}>{material.aprovado?"Aprovado":"Aguardando aprovação"}</Badge>}
+                      <Btn variant="danger" onClick={()=>{const extras={...(sel.materiaisExtras||{})};delete extras[formato];upd({...sel,materiaisExtras:extras});}}>Excluir arquivo</Btn>
+                    </div>}
+                  </div>
+                </Panel>;
+              })()}
+
+              {FORMATOS.some(x=>x.k===formatoAtivo) && <Panel title="Artes da campanha">
                 <div className="mb-4 rounded-xl border border-white/8 bg-white/[.02] p-3 text-sm">
                   <div className="font-bold">Envie a arte final para visualizar exatamente como ela ficou.</div>
                   <p className="mt-1 text-xs text-muted-foreground">Feed: 1080×1080 · Stories: 1080×1920 · Banner: 1200×400. Enquanto não houver arquivo, aparece somente a prévia simples da campanha.</p>
                 </div>
 
                 <div className="grid gap-5 lg:grid-cols-3">
-                  {FORMATOS.map((x) => {
+                  {FORMATOS.filter(x=>x.k===formatoAtivo).map((x) => {
                     const formato = x.k as FormatoPeca;
                     const temArte = !!sel.artes?.[formato];
 
@@ -691,7 +726,7 @@ function Page() {
                     </div>;
                   })}
                 </div>
-              </Panel>
+              </Panel>}
 
               <Panel title="O que é o kit da campanha?">
                 <p className="text-sm text-muted-foreground">O kit é o conjunto das artes finais aprovadas (Feed, Stories e Banner) que a equipe usa para distribuir para as filiais. O botão antigo “Enviar kit” não fazia um envio real; ele era apenas uma confirmação visual. Para não confundir, deixei esta etapa somente como conferência das artes aprovadas.</p>
@@ -709,6 +744,7 @@ function Page() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Nova campanha">
         <div className="space-y-3">
+          <div className="rounded-xl border border-primary/20 bg-primary/[.035] p-3 text-sm"><b>Etapa 1 de 2 · Dados e objetivo</b><p className="mt-1 text-xs text-muted-foreground">Depois de criar, você vai direto para as abas de arquivos: Feed, Stories, Reels, Carrossel, Banner, TV, Encarte, Vídeo e Outro.</p></div>
           <Field label="Nome"><input className={inputCls} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Field>
           <Field label="Propósito da campanha"><textarea rows={4} className={inputCls} placeholder="Explique o objetivo da campanha, o que queremos provocar no cliente e qual resultado esperamos." value={f.proposito} onChange={(e) => setF({ ...f, proposito: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -742,7 +778,8 @@ function Page() {
             set((st) => ({ ...st, campanhas: [nova, ...st.campanhas] }));
             setOpen(false);
             setSelId(id);
-            setAbaCampanha(f.abrangencia === "Filiais" ? "Filiais e verba" : "Resumo");
+            setAbaCampanha("Artes");
+            setFormatoAtivo("Feed");
             setF({ nome: "", proposito: "", inicio: "", fim: "", verba: 5000, prioridade: "Média", abrangencia: "Rede", filialIds: [], planosFiliais: [] });
           }}>Criar campanha</Btn>
         </div>
